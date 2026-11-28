@@ -1,12 +1,12 @@
 {
   "name": "catalystdesk",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "mcpServers": {
     "catalystdesk-regime": {
       "command": "npx",
       "args": [
         "-y",
-        "@catalystdesk/mcp-server@1.4.0"
+        "@catalystdesk/mcp-server@1.4.1"
       ]
     }
   },

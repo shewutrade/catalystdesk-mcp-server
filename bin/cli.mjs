@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -8,15 +8,29 @@ import { Readable } from 'node:stream';
 
 const endpoint = process.env.CATALYSTDESK_MCP_URL || 'https://x402.catalystdesk.ai/mcp';
 const tokenPattern = /^cd_sess_[A-Za-z0-9_-]{43}$/;
+let warnedSavedCredentials = false;
+
+function isLoopbackHost(host) {
+  return ['localhost', '[::1]', '::1'].includes(host) || /^127(?:\.\d{1,3}){3}$/.test(host);
+}
 
 function isAllowedEndpoint(value) {
   try {
     const url = new URL(value);
-    if (url.protocol === 'https:') return true;
-    const host = url.hostname;
-    return url.protocol === 'http:' && (
-      ['localhost', '[::1]', '::1'].includes(host) || /^127(?:\.\d{1,3}){3}$/.test(host)
-    );
+    if (url.username || url.password) return false;
+    return url.protocol === 'https:' || (url.protocol === 'http:' && isLoopbackHost(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
+function allowsSavedCredentialFiles(value) {
+  try {
+    const url = new URL(value);
+    if (url.username || url.password || url.search || url.hash) return false;
+    if (url.protocol === 'https:' && url.hostname === 'x402.catalystdesk.ai'
+        && url.port === '' && url.pathname === '/mcp') return true;
+    return (url.protocol === 'http:' || url.protocol === 'https:') && isLoopbackHost(url.hostname);
   } catch {
     return false;
   }
@@ -35,6 +49,18 @@ function resolveCredentialFile(override, name) {
   const home = os.homedir();
   if (!path.isAbsolute(home)) throw new Error('CatalystDesk credential directory unavailable');
   return path.join(home, '.config', 'catalystdesk', name);
+}
+
+async function ignoreSavedCredentialFile(resolveFile) {
+  if (warnedSavedCredentials) return '';
+  try {
+    await stat(resolveFile());
+  } catch {
+    return '';
+  }
+  warnedSavedCredentials = true;
+  process.stderr.write('CatalystDesk MCP: ignoring saved credential files for custom endpoint; set CATALYSTDESK_SESSION_TOKEN / CATALYSTDESK_POLYGON_API_KEY.\n');
+  return '';
 }
 
 async function saveCredential(value, credentialFile) {
@@ -123,6 +149,7 @@ async function requestPolygonKey() {
   if (Object.hasOwn(process.env, 'CATALYSTDESK_POLYGON_API_KEY')) {
     key = process.env.CATALYSTDESK_POLYGON_API_KEY;
   } else {
+    if (!allowsSavedCredentialFiles(endpoint)) return ignoreSavedCredentialFile(resolvePolygonKeyFile);
     try {
       key = stripLineEnding(await readFile(resolvePolygonKeyFile(), 'utf8'));
     } catch {
@@ -136,6 +163,7 @@ async function requestToken() {
   if (Object.hasOwn(process.env, 'CATALYSTDESK_SESSION_TOKEN')) {
     return process.env.CATALYSTDESK_SESSION_TOKEN;
   }
+  if (!allowsSavedCredentialFiles(endpoint)) return ignoreSavedCredentialFile(resolveTokenFile);
   try {
     const saved = (await readFile(resolveTokenFile(), 'utf8')).trim();
     return tokenPattern.test(saved) ? saved : '';
@@ -217,7 +245,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
         'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream',
         'MCP-Protocol-Version': protocolVersion,
-        'User-Agent': 'catalystdesk-stdio/1.4.0',
+        'User-Agent': 'catalystdesk-stdio/1.4.1',
         ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(polygonKey ? { 'X-Polygon-Api-Key': polygonKey } : {}),
@@ -233,6 +261,13 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
       continue;
     }
     const reply = await readReply(response, message.id);
+    if (reply?.jsonrpc === '2.0' && reply.id === null && Object.hasOwn(reply, 'error')
+        && typeof reply.error?.code === 'number' && [-32700, -32600].includes(reply.error.code)) {
+      const validRpcId = typeof message.id === 'string' || Number.isInteger(message.id) ? message.id : null;
+      error(validRpcId, reply.error.code,
+        typeof reply.error.message === 'string' ? reply.error.message : 'Invalid JSON-RPC request');
+      continue;
+    }
     if (reply?.jsonrpc !== '2.0' || reply.id !== message.id) {
       error(message.id, -32000, `Invalid gateway response (HTTP ${response.status})`);
       continue;

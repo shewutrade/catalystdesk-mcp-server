@@ -1,4 +1,4 @@
-# CatalystDesk MCP Server 1.4.0
+# CatalystDesk MCP Server 1.4.1
 
 ## V2.5 dual-loop workflow
 
@@ -37,6 +37,7 @@ session at [the session console](https://x402.catalystdesk.ai/v1/session/console
 See [Polygon / Massive plans](https://x402.catalystdesk.ai/go/polygon?plan=stocks-advanced).
 
 `@catalystdesk/mcp-server` is a dependency-free Node.js 18+ bridge from MCP stdio to the CatalystDesk Streamable HTTP gateway. Start it with `npx -y @catalystdesk/mcp-server`. The default endpoint is `https://x402.catalystdesk.ai/mcp`. Set `CATALYSTDESK_MCP_URL` to connect to another CatalystDesk gateway.
+Saved credential files are read only for exact `https://x402.catalystdesk.ai/mcp` or HTTP/HTTPS loopback endpoints without userinfo, query, or fragment; custom HTTPS gateways require explicit `CATALYSTDESK_SESSION_TOKEN` and `CATALYSTDESK_POLYGON_API_KEY` environment variables.
 
 The free `get_delayed_regime_lite` tool returns 15-minute-delayed trade context from your usable Polygon / Massive key. Without a usable key, the gateway serves clearly labeled synthetic context around the clock with `availability: "delayed_showcase"`, `synthetic_showcase: true`, and `delay_seconds: 900`. Free delayed discovery is limited to 20 requests per hour per IP by default.
 
