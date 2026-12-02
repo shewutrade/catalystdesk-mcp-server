@@ -1,4 +1,33 @@
-# CatalystDesk MCP Server 1.4.1
+# CatalystDesk MCP Server 1.5.0
+
+## Trial and checkout
+
+- Start a $0.25 seven-day trial in your terminal with
+  `npx -y @catalystdesk/mcp-server --claim-trial`. To use separate commands,
+  pass `--email EMAIL` to request a code, then add `--code CODE` to redeem it
+  and save the session token locally.
+- Buy a $5, $25, or $100 pack with `npx -y @catalystdesk/mcp-server --buy 5`.
+  Open the printed Apple Pay or card checkout link. The CLI keeps a private
+  pending token before printing the link for your selected pack. Add `--no-wait`
+  to exit immediately and print the pending file path to stderr. After paying,
+  run `--status` or make an MCP tool call to activate the pending token. The CLI
+  activates it when the saved token is absent, has a verified zero balance, or
+  the purchase was staged with `--replace-token`. The stdio bridge retries
+  blocked activation on the next tool call after the default 15-second interval.
+- Check the data source and recent session usage with
+  `npx -y @catalystdesk/mcp-server --status`.
+- From MCP, use `request_trial_code` and `claim_free_trial` to start a trial.
+  For a paid pack, call `create_checkout_link` with `pack_id` and the buyer's
+  recovery `email`. After payment, verify that address in the session console
+  and rotate the token to activate your CLI.
+  Keep session tokens private and prefer the terminal for trial redemption.
+
+If a funded session token is already saved, top up through the session console
+or pass `--replace-token` to `--save-token-stdin`, `--save-token`, `--claim-trial`,
+or `--buy` to replace it. Use `--status --replace-token` to apply that choice to
+an already pending purchase. The CLI preserves funded or unverified
+`session_token.bak` backups and uses a timestamped backup for another funded or
+unverified token when that slot is occupied.
 
 ## V2.5 dual-loop workflow
 
@@ -20,8 +49,11 @@ These five paid tools require no Polygon key. Prices per successful computation 
 
 Use your own subscribed Polygon / Massive key for real-time U.S. equity inputs.
 With a supported delayed subscription, paid tools use your 15-minute delayed
-window. Missing, invalid, or ineligible keys get synthetic context on the
-same delay at zero charge. When Polygon throttles a key, paid tools return
+window. Anonymous calls to paid regime tools without a key receive
+`402 payment_required`. Calls with payment credentials and no key receive
+15-minute delayed synthetic fallback at zero charge. Invalid or ineligible
+keys receive the same zero-charge fallback, including on anonymous calls.
+When Polygon throttles a key, paid tools return
 `429 polygon_rate_limited` and deduct zero credits. Honor the HTTP
 `Retry-After` header before retrying. The MCP tool error includes the same
 interval as an integer `retry_after_seconds`. Stdio clients can wait that

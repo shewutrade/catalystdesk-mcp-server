@@ -3,18 +3,18 @@
   "name": "ai.catalystdesk/mcp-server",
   "title": "CatalystDesk",
   "description": "Descriptive market regime analytics. Free preview, synthetic without a data key; paid compute.",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@catalystdesk/mcp-server",
-      "version": "1.4.1",
+      "version": "1.5.0",
       "transport": {"type": "stdio"},
       "environmentVariables": [
         {"name": "CATALYSTDESK_MCP_URL", "description": "CatalystDesk Streamable HTTP endpoint", "default": "https://x402.catalystdesk.ai/mcp"},
         {"name": "CATALYSTDESK_SESSION_TOKEN", "description": "Optional prepaid session token for paid compute", "isSecret": true},
-        {"name": "CATALYSTDESK_POLYGON_API_KEY", "description": "Optional customer-owned Polygon.io / Massive.com API key. Omit for the free synthetic 15-minute delayed fallback.", "isSecret": true}
+        {"name": "CATALYSTDESK_POLYGON_API_KEY", "description": "Optional customer-owned Polygon.io / Massive.com API key. Omit for the free preview, or for zero-charge synthetic 15-minute delayed fallback on calls with payment credentials (anonymous paid regime calls without a key receive 402).", "isSecret": true}
       ]
     }
   ],
